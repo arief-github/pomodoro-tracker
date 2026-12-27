@@ -20,4 +20,5 @@ Setiap folder di sini adalah modul dalam: banyak perilaku di balik interface kec
 
 - **Impor hanya lewat `index.ts`.** `npm run lint:boundaries` menolak impor ke `lib/`, siklus, dan tes yang melewati interface.
 - **Jangan jadikan `index.ts` barrel** yang mengekspor ulang seluruh isi folder. Ekspor hanya yang dipakai pemanggil.
+- **`lihat()` hanya berubah saat ada yang perlu dirender.** Sisa waktu dibaca lewat `timer.sisaMs()` dan ditulis langsung ke DOM, bukan lewat state React.
 - **Seam ke Sheet adalah `Kirim`** di modul `tracker`. Tes memakai `apps-script/*.gs` asli dengan layanan Google tiruan, jadi perubahan kontrak di satu sisi langsung ketahuan.

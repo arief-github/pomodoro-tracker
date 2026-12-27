@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { muatPengaturan, simpanPengaturan, type Pengaturan } from '../packages/pengaturan'
 import { simpananBrowser } from '../packages/simpanan'
-import { LayarFokus, NAMA_FASE, tulisSisa } from './LayarFokus'
+import { LayarFokus } from './LayarFokus'
 import { LayarLaporan } from './LayarLaporan'
 import { LayarPengaturan } from './LayarPengaturan'
-import { useRuang } from './ruang'
+import { PenggerakTimer, useRuang } from './ruang'
 
 const LAYAR = { fokus: 'Fokus', laporan: 'Laporan', pengaturan: 'Pengaturan' }
 type NamaLayar = keyof typeof LAYAR
@@ -28,12 +28,6 @@ export function App() {
   const simpanan = useMemo(() => simpananBrowser('umum'), [])
   const [pengaturan, setPengaturan] = useState(() => muatPengaturan(simpanan))
   const ruang = useRuang(pengaturan)
-  const { fase, status, sisaMs } = ruang.tampilanTimer
-  const judul = status === 'siap' ? 'Pomodoro Tracker' : `${tulisSisa(sisaMs)} ${NAMA_FASE[fase]}`
-
-  useEffect(() => {
-    document.title = judul
-  }, [judul])
 
   const ubahPengaturan = (sebagian: Partial<Pengaturan>) => {
     const baru = { ...pengaturan, ...sebagian }
@@ -43,6 +37,7 @@ export function App() {
 
   return (
     <div className="kerangka">
+      <PenggerakTimer timer={ruang.timer} suara={pengaturan.suara} />
       <nav className="navigasi" aria-label="Layar">
         {Object.entries(LAYAR).map(([id, nama]) => (
           <a key={id} href={`#${id}`} aria-current={id === layar ? 'page' : undefined}>
@@ -58,7 +53,7 @@ export function App() {
       <main>
         {layar === 'fokus' && <LayarFokus ruang={ruang} durasi={pengaturan.durasi} />}
         {layar === 'laporan' && <LayarLaporan tracker={ruang.tracker} />}
-        {layar === 'pengaturan' && <LayarPengaturan pengaturan={pengaturan} ubah={ubahPengaturan} antrean={ruang.contoh ? 0 : ruang.tampilanTracker.antrean} />}
+        {layar === 'pengaturan' && <LayarPengaturan pengaturan={pengaturan} ubah={ubahPengaturan} ruang={ruang} />}
       </main>
     </div>
   )

@@ -13,10 +13,10 @@ export interface FokusSelesai {
   menit: number
 }
 
+/** Hanya berubah saat fase, status, tugas, atau durasi berubah. Sisa waktu sengaja tidak ada di sini, lihat sisaMs(). */
 export interface TampilanTimer {
   fase: Fase
   status: 'siap' | 'jalan' | 'jeda'
-  sisaMs: number
   totalMs: number
   /** Banyaknya fokus yang sudah selesai di siklus ini. */
   fokusSelesai: number
@@ -25,7 +25,11 @@ export interface TampilanTimer {
 }
 
 export interface Timer {
+  /** Objeknya tetap sama selama tidak ada yang berubah, jadi aman untuk useSyncExternalStore. */
   lihat(): TampilanTimer
+  langgan(beritahu: () => void): () => void
+  /** Berubah terus selama timer berjalan. Baca saat menggambar angka, jangan simpan di state React. */
+  sisaMs(): number
   /** Memulai fase yang sedang siap. Tugas wajib untuk fokus dan diabaikan untuk istirahat. */
   mulai(tugas: TugasFokus | null): void
   jeda(): void
@@ -53,19 +57,47 @@ export function buatTimer({ simpanan, sekarang, durasi, saatFokusSelesai }: Baha
   const baca = () => simpanan.baca<Keadaan>('timer', AWAL)
   const tulis = (k: Keadaan) => simpanan.tulis('timer', k)
 
+  const pendengar = new Set<() => void>()
+
+  function susun(): TampilanTimer {
+    const { fase, fokusSelesai, hitungan } = baca()
+    return {
+      fase, fokusSelesai,
+      tugas: hitungan?.tugas ?? null,
+      totalMs: (hitungan?.menit ?? menitFase(fase, durasi())) * 60_000,
+      status: !hitungan ? 'siap' : hitungan.selesaiPada === null ? 'jeda' : 'jalan',
+    }
+  }
+
+  let tampilan = susun()
+  function perbarui() {
+    const baru = susun()
+    if (JSON.stringify(baru) === JSON.stringify(tampilan)) return
+    tampilan = baru
+    pendengar.forEach((f) => f())
+  }
+
+  function ubah(k: Keadaan) {
+    tulis(k)
+    perbarui()
+  }
+
   return {
-    lihat() {
-      const { fase, fokusSelesai, hitungan } = baca()
-      if (!hitungan) {
-        const totalMs = menitFase(fase, durasi()) * 60_000
-        return { fase, fokusSelesai, status: 'siap', totalMs, sisaMs: totalMs, tugas: null }
+    lihat: () => tampilan,
+
+    langgan(beritahu) {
+      pendengar.add(beritahu)
+      const lepas = simpanan.langgan(perbarui)
+      return () => {
+        pendengar.delete(beritahu)
+        lepas()
       }
-      const { menit, tugas, selesaiPada, sisaMs } = hitungan
-      return {
-        fase, fokusSelesai, tugas, totalMs: menit * 60_000,
-        status: selesaiPada === null ? 'jeda' : 'jalan',
-        sisaMs: selesaiPada === null ? sisaMs : Math.max(0, selesaiPada - sekarang()),
-      }
+    },
+
+    sisaMs() {
+      const { fase, hitungan } = baca()
+      if (!hitungan) return menitFase(fase, durasi()) * 60_000
+      return hitungan.selesaiPada === null ? hitungan.sisaMs : Math.max(0, hitungan.selesaiPada - sekarang())
     },
 
     mulai(tugas) {
@@ -73,7 +105,7 @@ export function buatTimer({ simpanan, sekarang, durasi, saatFokusSelesai }: Baha
       if (k.hitungan || (k.fase === 'fokus' && !tugas)) return
       const menit = menitFase(k.fase, durasi())
       const mulai = sekarang()
-      tulis({
+      ubah({
         ...k,
         hitungan: {
           id: crypto.randomUUID(), tugas: k.fase === 'fokus' ? tugas : null,
@@ -86,29 +118,32 @@ export function buatTimer({ simpanan, sekarang, durasi, saatFokusSelesai }: Baha
       const k = baca()
       if (!k.hitungan?.selesaiPada) return
       const sisaMs = k.hitungan.selesaiPada - sekarang()
-      if (sisaMs > 0) tulis({ ...k, hitungan: { ...k.hitungan, selesaiPada: null, sisaMs } })
+      if (sisaMs > 0) ubah({ ...k, hitungan: { ...k.hitungan, selesaiPada: null, sisaMs } })
     },
 
     lanjut() {
       const k = baca()
       if (!k.hitungan || k.hitungan.selesaiPada !== null) return
-      tulis({ ...k, hitungan: { ...k.hitungan, selesaiPada: sekarang() + k.hitungan.sisaMs } })
+      ubah({ ...k, hitungan: { ...k.hitungan, selesaiPada: sekarang() + k.hitungan.sisaMs } })
     },
 
     hentikan() {
-      tulis({ ...baca(), hitungan: null })
+      ubah({ ...baca(), hitungan: null })
     },
 
     lewati() {
       const k = baca()
-      if (k.fase !== 'fokus') tulis(faseBerikutnya(k, durasi()))
+      if (k.fase !== 'fokus') ubah(faseBerikutnya(k, durasi()))
     },
 
     periksa() {
       const k = baca()
       const h = k.hitungan
-      if (!h?.selesaiPada || h.selesaiPada > sekarang()) return null
-      tulis(faseBerikutnya(k, durasi()))
+      if (!h?.selesaiPada || h.selesaiPada > sekarang()) {
+        perbarui()
+        return null
+      }
+      ubah(faseBerikutnya(k, durasi()))
       if (h.tugas) saatFokusSelesai({ id: h.id, tugas: h.tugas, mulai: h.mulai, selesai: h.selesaiPada, menit: h.menit })
       return k.fase
     },
