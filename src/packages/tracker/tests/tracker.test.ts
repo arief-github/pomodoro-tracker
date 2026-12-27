@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { simpananMemori } from '../../simpanan'
 import { buatTracker, kirimContoh } from '../index'
-import { buatSheetTiruan, type BarisTugas } from './sheet-tiruan'
+import { buatSheetTiruan, KUNCI, type BarisTugas } from './sheet-tiruan'
 
 const KINI = Date.parse('2027-01-05T15:30:00Z') // 5 Januari 2027 pukul 22.30 WIB
 
@@ -145,6 +145,25 @@ describe('API Apps Script', () => {
     const { sheet } = siapkan([])
     expect(sheet.mentah('{"key":"salah","action":"tasks"}')).toEqual({ ok: false, error: 'KUNCI_SALAH' })
     expect(sheet.mentah('bukan json')).toEqual({ ok: false, error: 'DATA_TIDAK_VALID' })
+  })
+})
+
+describe('pemasangan di Apps Script', () => {
+  const daftar = `{"key":"${KUNCI}","action":"tasks"}`
+
+  it('membuka URL menampilkan bahwa API aktif', () => {
+    expect(buatSheetTiruan([]).buka()).toContain('API Pomodoro aktif')
+  })
+
+  it('menjelaskan bila dipasang di proyek baru tanpa skrip Tracker', () => {
+    const sheet = buatSheetTiruan([], { berkas: ['Pomodoro.gs'], menempel: false })
+    expect(sheet.buka()).toContain('Skrip Tracker tidak ada di proyek ini')
+    expect(sheet.mentah(daftar)).toEqual({ ok: false, error: 'TRACKER_TIDAK_ADA' })
+  })
+
+  it('menjelaskan bila proyeknya tidak menempel pada spreadsheet', () => {
+    const sheet = buatSheetTiruan([], { menempel: false })
+    expect(sheet.mentah(daftar)).toEqual({ ok: false, error: 'SHEET_TIDAK_ADA' })
   })
 })
 

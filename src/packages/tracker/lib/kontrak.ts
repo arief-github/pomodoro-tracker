@@ -41,10 +41,12 @@ interface JawabanPer {
 export type Kirim = <A extends Aksi>(aksi: A) => Promise<JawabanPer[A['action']]>
 
 const PESAN = {
-  TIDAK_TERHUBUNG: 'Sheet tidak bisa dihubungi. Periksa internet Anda. Jika internet lancar, periksa URL dan pastikan akses deployment "Anyone".',
+  TIDAK_TERHUBUNG: 'Sheet tidak bisa dihubungi. Jika internet lancar, buka URL-nya di jendela Incognito: seharusnya muncul "API Pomodoro aktif" tanpa diminta login.',
   JAWABAN_ASING: 'URL itu tidak menjawab sebagai API Pomodoro. Pastikan memakai URL deployment yang berakhiran /exec.',
   KUNCI_SALAH: 'Kunci akses ditolak. Salin ulang kuncinya dari Apps Script.',
   KUNCI_BELUM_DIBUAT: 'Kunci akses belum dibuat. Jalankan buatKunciPomodoro di Apps Script.',
+  TRACKER_TIDAK_ADA: 'Pomodoro.gs terpasang di proyek yang salah. Tambahkan sebagai file di proyek Apps Script milik spreadsheet tracker.',
+  SHEET_TIDAK_ADA: 'Proyek Apps Script ini tidak menempel pada spreadsheet tracker. Buka Apps Script lewat menu Extensions di spreadsheet.',
   TUGAS_TIDAK_DITEMUKAN: 'Tugas itu sudah diubah atau dihapus di Sheet. Daftar sudah dimuat ulang.',
   TUGAS_GANDA: 'Ada dua tugas dengan nama dan tenggat yang sama. Bedakan namanya di Sheet, lalu coba lagi.',
   DATA_TIDAK_VALID: 'Satu perubahan ditolak Sheet karena datanya tidak sesuai.',

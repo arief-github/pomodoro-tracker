@@ -1,6 +1,7 @@
 /**
- * API untuk aplikasi Pomodoro. Tambahkan sebagai file baru di proyek Apps Script yang sama
- * dengan skrip Tracker (memakai KOLOM, hari_, teks_, kunciTugas_, daftarPilihan_, dan cobaSinkron_ dari sana).
+ * API untuk aplikasi Pomodoro. Versi 27 Desember 2026, revisi 2.
+ * Tambahkan sebagai FILE baru di proyek Apps Script milik spreadsheet, berdampingan dengan skrip Tracker,
+ * bukan di proyek baru (memakai KOLOM, hari_, teks_, kunciTugas_, daftarPilihan_, dan cobaSinkron_ dari sana).
  *
  * Pasang: jalankan buatKunciPomodoro sekali, salin kunci dari Execution log, lalu
  * Deploy > New deployment > Web app (Execute as: Me, Who has access: Anyone).
@@ -12,6 +13,8 @@ const KOLOM_SESI = ['ID', 'Tanggal', 'Mulai', 'Selesai', 'Menit', 'Tugas', 'Proy
 
 /** Membuat kunci akses bila belum ada, lalu menampilkannya di Execution log. */
 function buatKunciPomodoro() {
+  const masalah = periksaPasangan_();
+  if (masalah) throw new Error(MASALAH_PASANG[masalah]);
   const props = PropertiesService.getScriptProperties();
   if (!props.getProperty('POMODORO_KUNCI')) gantiKunciPomodoro();
   else console.log('Kunci akses Pomodoro: ' + props.getProperty('POMODORO_KUNCI'));
@@ -24,8 +27,22 @@ function gantiKunciPomodoro() {
   console.log('Kunci akses Pomodoro: ' + kunci);
 }
 
+const MASALAH_PASANG = {
+  TRACKER_TIDAK_ADA: 'Skrip Tracker tidak ada di proyek ini. Buka spreadsheet, pilih Extensions > Apps Script, lalu tambahkan Pomodoro sebagai file baru di sana.',
+  SHEET_TIDAK_ADA: 'Proyek ini tidak menempel pada spreadsheet tracker. Buka spreadsheet, pilih Extensions > Apps Script, lalu tambahkan Pomodoro sebagai file baru di sana.'
+};
+
+/** Mengembalikan kode masalah bila file ini dipasang di proyek yang salah, atau null bila benar. */
+function periksaPasangan_() {
+  if (typeof KOLOM === 'undefined' || typeof cobaSinkron_ === 'undefined') return 'TRACKER_TIDAK_ADA';
+  const ss = SpreadsheetApp.getActive();
+  return ss && ss.getSheetByName('Tasks') ? null : 'SHEET_TIDAK_ADA';
+}
+
+/** Membuka URL web app di browser menampilkan apakah pemasangannya sudah benar. */
 function doGet() {
-  return ContentService.createTextOutput('API Pomodoro aktif. Masukkan URL halaman ini di Pengaturan aplikasi.');
+  return ContentService.createTextOutput(MASALAH_PASANG[periksaPasangan_()] ||
+    'API Pomodoro aktif. Masukkan URL halaman ini di Pengaturan aplikasi.');
 }
 
 function doPost(e) {
@@ -46,6 +63,9 @@ function jawabPomodoro_(e) {
   const kunci = PropertiesService.getScriptProperties().getProperty('POMODORO_KUNCI');
   if (!kunci) throw tolak_('KUNCI_BELUM_DIBUAT');
   if (p.key !== kunci) throw tolak_('KUNCI_SALAH');
+
+  const masalah = periksaPasangan_();
+  if (masalah) throw tolak_(masalah);
 
   const ss = SpreadsheetApp.getActive();
   switch (p.action) {

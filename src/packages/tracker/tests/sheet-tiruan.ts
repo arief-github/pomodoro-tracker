@@ -34,7 +34,7 @@ class TabTiruan {
 export type BarisTugas = { nama: string; status: string; tenggat?: string; prioritas?: string; selesai?: Date }
 export const KUNCI = 'kunci-rahasia'
 
-export function buatSheetTiruan(tugas: BarisTugas[]) {
+export function buatSheetTiruan(tugas: BarisTugas[], pasang: { berkas?: string[]; menempel?: boolean } = {}) {
   const tasks = new TabTiruan('Tasks', kosong(50, 10))
   tugas.forEach((t, i) => {
     tasks.isi[i + 1]!.splice(1, 7, t.nama, 'Proyek A', 'Front-End', t.prioritas ?? 'Medium',
@@ -54,7 +54,7 @@ export function buatSheetTiruan(tugas: BarisTugas[]) {
   }
   const hariJakarta = (d: Date) => new Date(d.getTime() + 7 * 3_600_000).toISOString().slice(0, 10)
   const google = {
-    SpreadsheetApp: { getActive: () => ss, flush() {} },
+    SpreadsheetApp: { getActive: () => (pasang.menempel === false ? null : ss), flush() {} },
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
     PropertiesService: { getScriptProperties: () => ({ getProperty: (n: string) => (n === 'POMODORO_KUNCI' ? KUNCI : null) }) },
     Utilities: { formatDate: hariJakarta, parseDate: (t: string) => new Date(t + 'T00:00:00+07:00') },
@@ -64,12 +64,12 @@ export function buatSheetTiruan(tugas: BarisTugas[]) {
     },
     CalendarApp: {},
   }
-  const kode = ['Tracker.gs', 'Pomodoro.gs'].map((f) => readFileSync(`apps-script/${f}`, 'utf8')).join('\n')
+  const kode = (pasang.berkas ?? ['Tracker.gs', 'Pomodoro.gs']).map((f) => readFileSync(`apps-script/${f}`, 'utf8')).join('\n')
   const kirimCalendar = { kali: 0 }
   // Sinkronisasi Calendar punya tesnya sendiri; di sini cukup dihitung.
   const jalankan = new Function(...Object.keys(google), 'kirimCalendar',
-    `${kode}\ncobaSinkron_ = function () { kirimCalendar.kali++; };\nreturn doPost;`)
-  const doPost = jalankan(...Object.values(google), kirimCalendar) as (e: unknown) => { teks: string }
+    `${kode}\nif (typeof cobaSinkron_ !== 'undefined') cobaSinkron_ = function () { kirimCalendar.kali++; };\nreturn { doPost, doGet };`)
+  const { doPost, doGet } = jalankan(...Object.values(google), kirimCalendar) as Record<'doPost' | 'doGet', (e?: unknown) => { teks: string }>
 
   const jaringan = { putus: false, jawabanHilang: false }
   const kirim: Kirim = async (aksi) => {
@@ -81,6 +81,7 @@ export function buatSheetTiruan(tugas: BarisTugas[]) {
   }
   return {
     kirim, jaringan, kirimCalendar,
+    buka: () => doGet().teks,
     mentah: (isi: string) => JSON.parse(doPost({ postData: { contents: isi } }).teks),
     baris: (i: number) => ({ status: tasks.isi[i]![6], selesai: tasks.isi[i]![7] }),
     ubahStatus: (i: number, status: string) => void (tasks.isi[i]![6] = status),

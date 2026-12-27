@@ -7,9 +7,9 @@ Sebelum dihubungkan ke Sheet, aplikasi berjalan dalam mode contoh.
 ## Menghubungkan ke Sheet
 
 1. Buka spreadsheet tracker, lalu **Extensions > Apps Script**. Skrip Tracker harus sudah ada di sana (salinannya: `apps-script/Tracker.gs`).
-2. Tambah file skrip baru bernama `Pomodoro`, tempel isi `apps-script/Pomodoro.gs`, lalu simpan.
+2. Di proyek yang sama (jangan membuat proyek baru), klik **+ > Script** di samping Files, buat file bernama `Pomodoro`, tempel isi `apps-script/Pomodoro.gs`, lalu simpan.
 3. Pilih fungsi `buatKunciPomodoro`, klik **Run**, dan salin kunci dari **Execution log**.
-4. **Deploy > New deployment > Web app**. Execute as: **Me**. Who has access: **Anyone**. Salin URL yang berakhiran `/exec`.
+4. **Deploy > New deployment > Web app**. Execute as: **Me**. Who has access: **Anyone**. Salin URL yang berakhiran `/exec`, lalu buka di jendela Incognito. Harus muncul "API Pomodoro aktif"; jika ada masalah pemasangan, pesannya tampil di sana.
 5. Di aplikasi, buka **Pengaturan**, isi URL dan kunci, lalu **Tes koneksi dan simpan**. Ulangi langkah ini di setiap perangkat.
 
 Tab "Sesi Fokus" dibuat otomatis saat sesi pertama selesai.
