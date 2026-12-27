@@ -24,6 +24,12 @@ export interface TampilanTimer {
   tugas: TugasFokus | null
 }
 
+export interface FaseHabis {
+  fase: Fase
+  /** Lamanya sejak waktu habis. Besar bila aplikasi sempat ditutup atau dibekukan browser. */
+  terlambatMs: number
+}
+
 export interface Timer {
   /** Objeknya tetap sama selama tidak ada yang berubah, jadi aman untuk useSyncExternalStore. */
   lihat(): TampilanTimer
@@ -39,7 +45,7 @@ export interface Timer {
   /** Melewati istirahat dan kembali ke fokus. */
   lewati(): void
   /** Panggil berkala dan saat aplikasi dibuka. Mengembalikan fase yang baru saja habis, atau null. */
-  periksa(): Fase | null
+  periksa(): FaseHabis | null
 }
 
 interface Bahan {
@@ -145,7 +151,7 @@ export function buatTimer({ simpanan, sekarang, durasi, saatFokusSelesai }: Baha
       }
       ubah(faseBerikutnya(k, durasi()))
       if (h.tugas) saatFokusSelesai({ id: h.id, tugas: h.tugas, mulai: h.mulai, selesai: h.selesaiPada, menit: h.menit })
-      return k.fase
+      return { fase: k.fase, terlambatMs: sekarang() - h.selesaiPada }
     },
   }
 }

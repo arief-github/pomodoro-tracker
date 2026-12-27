@@ -3,13 +3,14 @@ import { useEffect, useLayoutEffect } from 'react'
 let audio: AudioContext | null = null
 
 /** Browser hanya mengizinkan suara setelah pengguna menekan sesuatu, jadi panggil ini dari tombol. */
-export function siapkanSuara() {
+export async function siapkanSuara() {
   audio ??= new AudioContext()
-  void audio.resume()
+  await audio.resume()
 }
 
-export function bunyikanBel() {
-  if (!audio) return
+/** Mengembalikan false bila browser belum mengizinkan suara. */
+export function bunyikanBel(): boolean {
+  if (audio?.state !== 'running') return false
   const mulai = audio.currentTime
   ;[0, 0.35, 0.7].forEach((jeda, i) => {
     const nada = audio!.createOscillator()
@@ -22,6 +23,38 @@ export function bunyikanBel() {
     nada.start(mulai + jeda)
     nada.stop(mulai + jeda + 1)
   })
+  return true
+}
+
+export type IzinNotifikasi = NotificationPermission | 'tidak-didukung'
+
+export const izinNotifikasi = (): IzinNotifikasi => ('Notification' in window ? Notification.permission : 'tidak-didukung')
+
+/** Panggil dari tombol atau centang, karena browser menolak permintaan izin tanpa tindakan pengguna. */
+export const mintaIzinNotifikasi = async (): Promise<IzinNotifikasi> =>
+  izinNotifikasi() === 'default' ? Notification.requestPermission() : izinNotifikasi()
+
+export interface IsiNotifikasi {
+  judul: string
+  isi: string
+}
+
+/** Notifikasi baru menggantikan yang lama. Tidak melakukan apa pun bila belum diizinkan. */
+export async function tampilkanNotifikasi({ judul, isi }: IsiNotifikasi, { senyap }: { senyap: boolean }) {
+  if (izinNotifikasi() !== 'granted') return
+  const opsi = { body: isi, tag: 'timer', renotify: true, silent: senyap, icon: `${import.meta.env.BASE_URL}ikon-192.png` }
+  try {
+    // Chrome di Android hanya menerima notifikasi lewat service worker.
+    const pekerja = await navigator.serviceWorker?.getRegistration()
+    if (pekerja?.active) return await pekerja.showNotification(judul, opsi)
+    const notifikasi = new Notification(judul, opsi)
+    notifikasi.onclick = () => {
+      window.focus()
+      notifikasi.close()
+    }
+  } catch (err) {
+    console.error('Notifikasi tidak bisa ditampilkan', err)
+  }
 }
 
 const pendengarDetak = new Set<() => void>()

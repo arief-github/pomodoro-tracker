@@ -102,7 +102,7 @@ function PanelTimer({ timer, durasi, terpilih, sesiHariIni }: PropsPanel) {
   const { fase, status } = waktu
   const fokus = fase === 'fokus'
   const perintah = (kerja: () => void) => () => {
-    siapkanSuara()
+    void siapkanSuara()
     kerja()
   }
   const judul = fokus

@@ -51,7 +51,7 @@ describe('timer', () => {
     const timer = buka()
     timer.mulai(tugas)
     maju(25)
-    expect(timer.periksa()).toBe('fokus')
+    expect(timer.periksa()).toEqual({ fase: 'fokus', terlambatMs: 0 })
     expect(timer.periksa()).toBeNull()
     expect(selesai).toEqual([
       { id: expect.any(String), tugas, mulai: Date.parse('2027-01-05T15:00:00Z'), selesai: Date.parse('2027-01-05T15:25:00Z'), menit: 25 },
@@ -64,7 +64,7 @@ describe('timer', () => {
     const { buka, maju, selesai } = siapkan()
     buka().mulai(tugas)
     maju(180)
-    buka().periksa()
+    expect(buka().periksa()).toEqual({ fase: 'fokus', terlambatMs: 155 * MENIT })
     expect(selesai).toHaveLength(1)
     expect(selesai[0]!.selesai).toBe(Date.parse('2027-01-05T15:25:00Z'))
   })
