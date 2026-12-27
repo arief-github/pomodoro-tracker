@@ -10,8 +10,12 @@ const AWALAN = 'pomodoro-tracker:'
 
 export function simpananBrowser(ruang: string): Simpanan {
   const awalan = `${AWALAN}${ruang}:`
+  // Dipakai selama browser menolak localStorage, supaya aplikasi tetap jalan sampai tab ditutup.
+  const cadangan = simpananMemori()
+  const ditolak = new Set<string>()
   return {
     baca(nama, bawaan) {
+      if (ditolak.has(nama)) return cadangan.baca(nama, bawaan)
       try {
         const teks = localStorage.getItem(awalan + nama)
         return teks === null ? bawaan : JSON.parse(teks)
@@ -22,8 +26,10 @@ export function simpananBrowser(ruang: string): Simpanan {
     tulis(nama, nilai) {
       try {
         localStorage.setItem(awalan + nama, JSON.stringify(nilai))
-      } catch (err) {
-        console.error('Data tidak bisa disimpan di perangkat', err)
+        ditolak.delete(nama)
+      } catch {
+        ditolak.add(nama)
+        cadangan.tulis(nama, nilai)
       }
     },
     langgan(beritahu) {
