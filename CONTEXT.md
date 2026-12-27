@@ -42,6 +42,14 @@ _Avoid_: ronde, set
 **Tanggal sesi**:
 Tanggal saat sesi dimulai. Sesi yang melewati tengah malam tetap milik malam itu.
 
+**Bel**:
+Bunyi pendek saat waktu habis.
+_Avoid_: alarm
+
+**Suara latar**:
+Rekaman suasana yang diulang selama fokus berjalan: hujan, sungai, kafe, atau hutan.
+_Avoid_: musik, ambience
+
 ### Sinkronisasi
 
 **Sheet**:

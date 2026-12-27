@@ -37,7 +37,7 @@ export function App() {
 
   return (
     <div className="kerangka">
-      <PenggerakTimer timer={ruang.timer} suara={pengaturan.suara} notifikasi={pengaturan.notifikasi} />
+      <PenggerakTimer timer={ruang.timer} pengaturan={pengaturan} />
       <nav className="navigasi" aria-label="Layar">
         {Object.entries(LAYAR).map(([id, nama]) => (
           <a key={id} href={`#${id}`} aria-current={id === layar ? 'page' : undefined}>

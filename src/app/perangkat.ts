@@ -4,9 +4,11 @@ let audio: AudioContext | null = null
 
 /** Browser hanya mengizinkan suara setelah pengguna menekan sesuatu, jadi panggil ini dari tombol. */
 export async function siapkanSuara() {
-  audio ??= new AudioContext()
-  await audio.resume()
+  await konteksSuara().resume()
 }
+
+/** Satu AudioContext untuk bel dan suara latar. */
+export const konteksSuara = () => (audio ??= new AudioContext())
 
 /** Mengembalikan false bila browser belum mengizinkan suara. */
 export function bunyikanBel(): boolean {

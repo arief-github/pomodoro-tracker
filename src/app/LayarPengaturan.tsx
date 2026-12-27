@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react'
-import { periksaDurasi, periksaKoneksi, type Koneksi, type Pengaturan } from '../packages/pengaturan'
-import { DURASI_BAWAAN, type Durasi } from '../packages/timer'
+import { periksaDurasi, periksaKoneksi, SUARA_LATAR, type Koneksi, type Pengaturan, type SuaraLatar } from '../packages/pengaturan'
+import { DURASI_BAWAAN, type Durasi, type Timer } from '../packages/timer'
 import { kirimHttp } from '../packages/tracker'
 import { bunyikanBel, izinNotifikasi, mintaIzinNotifikasi, siapkanSuara, tampilkanNotifikasi, type IzinNotifikasi } from './perangkat'
 import { useTampilan, type Ruang } from './ruang'
+import { muatSuaraLatar, NAMA_SUARA, useSuaraLatar } from './suaraLatar'
 
 interface Props {
   pengaturan: Pengaturan
@@ -37,9 +38,73 @@ export function LayarPengaturan({ pengaturan, ubah, ruang }: Props) {
         </label>
         <button onClick={() => void siapkanSuara().then(bunyikanBel)}>Coba bel</button>
       </section>
+      <SetelanSuaraLatar pengaturan={pengaturan} ubah={ubah} timer={ruang.timer} />
       <SetelanNotifikasi aktif={pengaturan.notifikasi} simpan={(notifikasi) => ubah({ notifikasi })} />
-      <p className="petunjuk">Bel dan notifikasi hanya muncul selama aplikasi terbuka, termasuk di tab lain. Di HP, keduanya bisa terlambat saat layar terkunci, jadi aplikasi menjaga layar tetap menyala selama timer berjalan.</p>
+      <p className="petunjuk">Bel, suara latar, dan notifikasi hanya berjalan selama aplikasi terbuka, termasuk di tab lain. Di HP, semuanya bisa terhenti atau terlambat saat layar terkunci, jadi aplikasi menjaga layar tetap menyala selama timer berjalan.</p>
     </div>
+  )
+}
+
+function SetelanSuaraLatar({ pengaturan, ubah, timer }: Pick<Props, 'pengaturan' | 'ubah'> & { timer: Timer }) {
+  const { suaraLatar, volumeLatar } = pengaturan
+  const { fase, status } = useTampilan(timer)
+  const sedangFokus = fase === 'fokus' && status === 'jalan'
+  const [mencoba, setMencoba] = useState(false)
+  const [unduhan, setUnduhan] = useState<{ suara: SuaraLatar; gagal: boolean } | null>(null)
+  // Saat fokus berjalan, suaranya sudah diputar oleh PenggerakTimer.
+  useSuaraLatar(mencoba && !sedangFokus, suaraLatar, volumeLatar)
+
+  async function unduh(suara: SuaraLatar) {
+    setUnduhan({ suara, gagal: false })
+    const berhasil = await muatSuaraLatar(suara).then(() => true, () => false)
+    // Abaikan hasilnya bila pengguna sudah memilih suara lain.
+    setUnduhan((u) => (u?.suara !== suara ? u : berhasil ? null : { suara, gagal: true }))
+  }
+
+  function pilih(teks: string) {
+    const suara = SUARA_LATAR.find((s) => s === teks) ?? null
+    ubah({ suaraLatar: suara })
+    if (suara) void unduh(suara)
+    else {
+      setUnduhan(null)
+      setMencoba(false)
+    }
+  }
+
+  return (
+    <section>
+      <h2>Suara latar</h2>
+      <p className="petunjuk">Diputar selama fokus, dan berhenti saat jeda atau istirahat.</p>
+      <div className="kisi">
+        <label>
+          Pilihan suara
+          <select value={suaraLatar ?? ''} onChange={(e) => pilih(e.target.value)}>
+            <option value="">Tanpa suara</option>
+            {SUARA_LATAR.map((s) => <option key={s} value={s}>{NAMA_SUARA[s]}</option>)}
+          </select>
+        </label>
+        {suaraLatar && (
+          <label>
+            Volume suara latar
+            <input type="range" min={0} max={100} step={5} value={volumeLatar} onChange={(e) => ubah({ volumeLatar: e.target.valueAsNumber })} />
+          </label>
+        )}
+      </div>
+      {unduhan && !unduhan.gagal && <p className="kabar tenang" role="status">Mengunduh suara…</p>}
+      {unduhan?.gagal && (
+        <p className="kabar" role="status">
+          Suara belum bisa diunduh. Periksa internet Anda. <button className="tombol-teks" onClick={() => void unduh(unduhan.suara)}>Coba lagi</button>
+        </p>
+      )}
+      {suaraLatar && !sedangFokus && !unduhan && (
+        <button onClick={() => { void siapkanSuara(); setMencoba(!mencoba) }}>{mencoba ? 'Berhenti' : 'Coba suara'}</button>
+      )}
+      {suaraLatar === 'hujan' && (
+        <p className="petunjuk">
+          Rekaman: <a href="https://freesound.org/people/alex36917/sounds/524605/">rain ambience</a> oleh alex36917, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, dipotong dan disesuaikan.
+        </p>
+      )}
+    </section>
   )
 }
 
