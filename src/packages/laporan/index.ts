@@ -1,18 +1,4 @@
-import { z } from 'zod'
 import { seninMinggu, tambahHari, type Tanggal } from '../tanggal'
-
-// abort: pemeriksaan rentang di bawah hanya berjalan bila kedua tanggalnya sah.
-const SkemaTanggal = z.iso.date({ error: 'Isi kedua tanggal.', abort: true })
-
-const SkemaRentang = z
-  .object({ dari: SkemaTanggal, sampai: SkemaTanggal })
-  .refine((r) => r.dari <= r.sampai, 'Tanggal awal harus sebelum tanggal akhir.')
-  .refine((r) => tambahHari(r.dari, 366) > r.sampai, 'Rentang paling panjang satu tahun.')
-
-/** Mengembalikan alasan penolakan, atau null bila rentangnya bisa dipakai. */
-export function periksaRentang(rentang: { dari: string; sampai: string }): string | null {
-  return SkemaRentang.safeParse(rentang).error?.issues[0]?.message ?? null
-}
 
 interface SesiLaporan {
   tanggal: Tanggal

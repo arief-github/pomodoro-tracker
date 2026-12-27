@@ -1,7 +1,6 @@
-import { z } from 'zod'
 import type { Simpanan } from '../simpanan'
 import { tanggalLokal, type Tanggal } from '../tanggal'
-import { GagalKirim, SkemaPerubahan, SkemaSesi, SkemaTugas, type Kirim, type Perubahan, type Sesi, type Tugas } from './lib/kontrak'
+import { GagalKirim, type Aksi, type Kirim, type Sesi, type Tugas } from './lib/kontrak'
 
 export { GagalKirim, type Kirim, type Sesi, type Tugas }
 export { kirimHttp } from './lib/kirim-http'
@@ -38,15 +37,14 @@ interface Bahan {
   sekarang: () => number
 }
 
-/** Setiap bagian punya bawaan sendiri, supaya satu bagian yang rusak tidak ikut membuang antrean. */
-const SkemaData = z.object({
-  tugas: z.array(SkemaTugas).catch([]),
-  baruSelesai: z.array(z.object({ tugas: SkemaTugas, tanggal: z.iso.date() })).catch([]),
-  sesi: z.array(SkemaSesi).catch([]),
-  antrean: z.array(SkemaPerubahan.and(z.object({ nomor: z.string() }))).catch([]),
-})
-type Data = z.infer<typeof SkemaData>
-type Antre = Data['antrean'][number]
+type Perubahan = Extract<Aksi, { action: 'tasks.setStatus' | 'sessions.add' }> & { nomor: string }
+
+interface Data {
+  tugas: Tugas[]
+  baruSelesai: { tugas: Tugas; tanggal: Tanggal }[]
+  sesi: Sesi[]
+  antrean: Perubahan[]
+}
 
 const KOSONG: Data = { tugas: [], baruSelesai: [], sesi: [], antrean: [] }
 const BATAS_SESI_LOKAL = 1000
@@ -63,11 +61,14 @@ const urutkan = (daftar: Tugas[]) =>
  * Data dari Sheet baru dipakai setelah antrean kosong, supaya tidak menimpa perubahan yang belum terkirim.
  */
 export function buatTracker({ kirim, simpanan, sekarang }: Bahan): Tracker {
-  const baca = () => simpanan.baca('tracker', SkemaData, KOSONG)
   const pendengar = new Set<() => void>()
   let keadaan: TampilanTracker['keadaan'] = 'siap'
   let pesan: string | null = null
   let tampilan = susunTampilan()
+
+  function baca(): Data {
+    return { ...KOSONG, ...simpanan.baca<Partial<Data>>('tracker', {}) }
+  }
 
   function susunTampilan(): TampilanTracker {
     const data = baca()
@@ -111,10 +112,10 @@ export function buatTracker({ kirim, simpanan, sekarang }: Bahan): Tracker {
     gantiSesi(dari, sampai, sessions, antre)
   }
 
-  async function kirimTerdepan({ nomor, ...aksi }: Antre) {
+  async function kirimTerdepan({ nomor, ...aksi }: Perubahan) {
     const selesai = (d: Data) => ({ antrean: d.antrean.filter((p) => p.nomor !== nomor) })
     try {
-      await kirim(aksi as Perubahan)
+      await kirim(aksi as Aksi)
       ubah(selesai)
     } catch (err) {
       if (!(err instanceof GagalKirim) || !TOLAK_TETAP.includes(err.kode)) throw err
@@ -159,22 +160,20 @@ export function buatTracker({ kirim, simpanan, sekarang }: Bahan): Tracker {
 
   const sinkron = () => (berjalan ??= putaran())
 
-  function antrekan(aksi: Perubahan, kerja: (data: Data) => Partial<Data>) {
+  function antrekan(aksi: Extract<Aksi, { action: 'tasks.setStatus' | 'sessions.add' }>, kerja: (data: Data) => Partial<Data>) {
     pesan = null
     ubah((d) => ({ ...kerja(d), antrean: [...d.antrean, { ...aksi, nomor: crypto.randomUUID() }] }))
     return sinkron()
   }
+
+  simpanan.langgan(kabari)
 
   return {
     lihat: () => tampilan,
 
     langgan(beritahu) {
       pendengar.add(beritahu)
-      const lepas = simpanan.langgan(kabari)
-      return () => {
-        pendengar.delete(beritahu)
-        lepas()
-      }
+      return () => pendengar.delete(beritahu)
     },
 
     segarkan() {

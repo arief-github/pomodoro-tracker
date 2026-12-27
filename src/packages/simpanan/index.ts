@@ -1,9 +1,6 @@
-import type { ZodType } from 'zod'
-
-/** Penyimpanan JSON di perangkat. */
+/** Penyimpanan JSON di perangkat. Data rusak atau penyimpanan yang ditolak browser dianggap kosong. */
 export interface Simpanan {
-  /** Data yang belum ada, rusak, atau tidak cocok dengan skema diganti bawaan. */
-  baca<T>(nama: string, skema: ZodType<T>, bawaan: T): T
+  baca<T>(nama: string, bawaan: T): T
   tulis(nama: string, nilai: unknown): void
   /** Dipanggil saat tab lain mengubah data di ruang ini. Mengembalikan fungsi untuk berhenti. */
   langgan(beritahu: () => void): () => void
@@ -11,31 +8,20 @@ export interface Simpanan {
 
 const AWALAN = 'pomodoro-tracker:'
 
-function uraikan<T>(teks: string | null | undefined, skema: ZodType<T>, bawaan: T): T {
-  if (teks == null) return bawaan
-  try {
-    const hasil = skema.safeParse(JSON.parse(teks))
-    return hasil.success ? hasil.data : bawaan
-  } catch {
-    return bawaan
-  }
-}
-
 export function simpananBrowser(ruang: string): Simpanan {
   const awalan = `${AWALAN}${ruang}:`
   // Dipakai selama browser menolak localStorage, supaya aplikasi tetap jalan sampai tab ditutup.
   const cadangan = simpananMemori()
   const ditolak = new Set<string>()
   return {
-    baca(nama, skema, bawaan) {
-      if (ditolak.has(nama)) return cadangan.baca(nama, skema, bawaan)
-      let teks = null
+    baca(nama, bawaan) {
+      if (ditolak.has(nama)) return cadangan.baca(nama, bawaan)
       try {
-        teks = localStorage.getItem(awalan + nama)
+        const teks = localStorage.getItem(awalan + nama)
+        return teks === null ? bawaan : JSON.parse(teks)
       } catch {
-        // Browser menolak localStorage: dianggap belum ada data.
+        return bawaan
       }
-      return uraikan(teks, skema, bawaan)
     },
     tulis(nama, nilai) {
       try {
@@ -59,7 +45,7 @@ export function simpananBrowser(ruang: string): Simpanan {
 export function simpananMemori(): Simpanan {
   const isi = new Map<string, string>()
   return {
-    baca: (nama, skema, bawaan) => uraikan(isi.get(nama), skema, bawaan),
+    baca: (nama, bawaan) => (isi.has(nama) ? JSON.parse(isi.get(nama)!) : bawaan),
     tulis: (nama, nilai) => void isi.set(nama, JSON.stringify(nilai)),
     langgan: () => () => {},
   }

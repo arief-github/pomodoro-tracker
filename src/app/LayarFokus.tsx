@@ -1,21 +1,25 @@
-import { useCallback, useRef, useState } from 'react'
+import { useState } from 'react'
 import { tanggalLokal, tulisTanggal } from '../packages/tanggal'
-import type { Durasi, Fase, Timer } from '../packages/timer'
-import type { TampilanTracker, Tugas } from '../packages/tracker'
-import { NAMA_FASE, tulisSisa } from './format'
-import { siapkanSuara, useDetak } from './perangkat'
-import { useTampilan, type Ruang } from './ruang'
+import type { Durasi, Fase, TampilanTimer } from '../packages/timer'
+import type { Tugas } from '../packages/tracker'
+import { siapkanSuara } from './perangkat'
+import type { Ruang } from './ruang'
+
+export const NAMA_FASE: Record<Fase, string> = { fokus: 'Fokus', istirahat: 'Istirahat', istirahatPanjang: 'Istirahat panjang' }
+
+export function tulisSisa(ms: number) {
+  const detik = Math.ceil(ms / 1000)
+  return `${String(Math.floor(detik / 60)).padStart(2, '0')}:${String(detik % 60).padStart(2, '0')}`
+}
 
 export function LayarFokus({ ruang, durasi }: { ruang: Ruang; durasi: Durasi }) {
-  const { tracker, timer } = ruang
-  const data = useTampilan(tracker)
-  const waktu = useTampilan(timer)
+  const { tracker, tampilanTracker: data, tampilanTimer: waktu } = ruang
   const [pilihan, setPilihan] = useState<string | null>(null)
   const terpilih = data.tugas.find((t) => t.id === pilihan) ?? data.tugas[0] ?? null
 
   return (
     <div className="layar-fokus">
-      <PanelTimer timer={timer} durasi={durasi} terpilih={terpilih} sesiHariIni={data.sesiHariIni} />
+      <PanelTimer ruang={ruang} durasi={durasi} terpilih={terpilih} />
       <section className="daftar" aria-labelledby="judul-tugas">
         <header>
           <h1 id="judul-tugas">Tugas</h1>
@@ -54,7 +58,7 @@ export function LayarFokus({ ruang, durasi }: { ruang: Ruang; durasi: Durasi }) 
   )
 }
 
-function KabarSheet({ data }: { data: TampilanTracker }) {
+function KabarSheet({ data }: { data: Ruang['tampilanTracker'] }) {
   if (data.keadaan === 'memuat') return null
   const luring = data.keadaan === 'luring'
   const pesan = luring ? 'Sheet belum terjangkau, jadi ini daftar terakhir yang tersimpan.' : data.pesan
@@ -90,20 +94,14 @@ function BarisTugas({ tugas: t, dipilih, terkunci, pilih, done }: { tugas: Tugas
   )
 }
 
-interface PropsPanel {
-  timer: Timer
-  durasi: Durasi
-  terpilih: Tugas | null
-  sesiHariIni: number
-}
-
-function PanelTimer({ timer, durasi, terpilih, sesiHariIni }: PropsPanel) {
-  const waktu = useTampilan(timer)
+function PanelTimer({ ruang, durasi, terpilih }: { ruang: Ruang; durasi: Durasi; terpilih: Tugas | null }) {
+  const { timer, tampilanTimer: waktu, tampilanTracker, gambarUlang } = ruang
   const { fase, status } = waktu
   const fokus = fase === 'fokus'
   const perintah = (kerja: () => void) => () => {
     siapkanSuara()
     kerja()
+    gambarUlang()
   }
   const judul = fokus
     ? (waktu.tugas?.nama ?? terpilih?.nama ?? 'Belum ada tugas untuk dikerjakan')
@@ -112,9 +110,9 @@ function PanelTimer({ timer, durasi, terpilih, sesiHariIni }: PropsPanel) {
   return (
     <section className={fokus ? 'timer' : 'timer rehat'} aria-label="Timer">
       <p className="fase" aria-live="polite">{NAMA_FASE[fase]}{status === 'jeda' && ', dijeda'}</p>
-      <AngkaSisa timer={timer} />
+      <p className="angka" role="timer">{tulisSisa(waktu.sisaMs)}</p>
       <p className="judul-tugas">{judul}</p>
-      <PitaSiklus timer={timer} durasi={durasi} />
+      <PitaSiklus waktu={waktu} durasi={durasi} />
       <div className="aksi">
         {status === 'siap' && (
           <button className="utama" disabled={fokus && !terpilih} onClick={perintah(() => timer.mulai(terpilih))}>
@@ -126,54 +124,27 @@ function PanelTimer({ timer, durasi, terpilih, sesiHariIni }: PropsPanel) {
         {status !== 'siap' && fokus && <button onClick={perintah(timer.hentikan)}>Hentikan</button>}
         {!fokus && <button onClick={perintah(timer.lewati)}>Lewati</button>}
       </div>
-      <p className="hari-ini">{sesiHariIni === 0 ? 'Belum ada sesi hari ini' : `${sesiHariIni} sesi hari ini`}</p>
+      <p className="hari-ini">{tampilanTracker.sesiHariIni === 0 ? 'Belum ada sesi hari ini' : `${tampilanTracker.sesiHariIni} sesi hari ini`}</p>
     </section>
   )
 }
 
-/** Angkanya ditulis langsung ke DOM setiap detak, tanpa render React. */
-function AngkaSisa({ timer }: { timer: Timer }) {
-  const elemen = useRef<HTMLParagraphElement>(null)
-  const { status, totalMs } = useTampilan(timer)
-  useDetak(
-    status === 'jalan',
-    useCallback(() => {
-      const teks = tulisSisa(timer.sisaMs())
-      if (elemen.current && elemen.current.textContent !== teks) elemen.current.textContent = teks
-      // status dan totalMs ikut menentukan sisa waktu saat timer tidak berjalan.
-    }, [timer, status, totalMs]),
-  )
-  return <p className="angka" role="timer" ref={elemen} />
-}
-
 /** Satu siklus penuh menurut skala waktu: ruas panjang adalah fokus, ruas pendek istirahat. */
-function PitaSiklus({ timer, durasi }: { timer: Timer; durasi: Durasi }) {
-  const { fase: faseKini, fokusSelesai } = useTampilan(timer)
+function PitaSiklus({ waktu, durasi }: { waktu: TampilanTimer; durasi: Durasi }) {
   const n = durasi.sesiPerSiklus
-  const akhir = n * 2 - 1
-  const ruas = Array.from({ length: n * 2 }, (_, i): Fase => (i % 2 === 0 ? 'fokus' : i === akhir ? 'istirahatPanjang' : 'istirahat'))
-  const posisi = faseKini === 'fokus' ? fokusSelesai * 2 : faseKini === 'istirahat' ? fokusSelesai * 2 - 1 : akhir
-  const kini = Math.min(posisi, akhir)
+  const ruas = Array.from({ length: n * 2 }, (_, i): Fase => (i % 2 === 0 ? 'fokus' : i === n * 2 - 1 ? 'istirahatPanjang' : 'istirahat'))
+  const posisi = waktu.fase === 'fokus' ? waktu.fokusSelesai * 2 : waktu.fase === 'istirahat' ? waktu.fokusSelesai * 2 - 1 : n * 2 - 1
+  const kini = Math.min(posisi, n * 2 - 1)
   return (
-    <div className="pita-siklus" role="img" aria-label={`${fokusSelesai} dari ${n} fokus selesai di siklus ini`}>
-      {ruas.map((fase, i) => (
-        <span key={i} className={fase === 'fokus' ? 'ruas' : 'ruas rehat'} style={{ flexGrow: durasi[fase] }}>
-          {i < kini && <span className="penuh" />}
-          {i === kini && <IsiRuas timer={timer} />}
-        </span>
-      ))}
+    <div className="pita-siklus" role="img" aria-label={`${waktu.fokusSelesai} dari ${n} fokus selesai di siklus ini`}>
+      {ruas.map((fase, i) => {
+        const terisi = i < kini ? 1 : i === kini ? 1 - waktu.sisaMs / waktu.totalMs : 0
+        return (
+          <span key={i} className={fase === 'fokus' ? 'ruas' : 'ruas rehat'} style={{ flexGrow: durasi[fase] }}>
+            <span style={{ width: `${terisi * 100}%` }} />
+          </span>
+        )
+      })}
     </div>
   )
-}
-
-function IsiRuas({ timer }: { timer: Timer }) {
-  const elemen = useRef<HTMLSpanElement>(null)
-  const { status, totalMs } = useTampilan(timer)
-  useDetak(
-    status === 'jalan',
-    useCallback(() => {
-      if (elemen.current) elemen.current.style.width = `${(1 - timer.sisaMs() / totalMs) * 100}%`
-    }, [timer, status, totalMs]),
-  )
-  return <span ref={elemen} />
 }

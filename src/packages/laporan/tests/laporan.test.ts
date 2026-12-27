@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { periksaRentang, ringkas } from '../index'
+import { ringkas } from '../index'
 
 const sesi = (tanggal: string, tugas: string, menit: number, taskId = '|' + tugas) => ({ tanggal, tugas, menit, taskId, proyek: 'Proyek A' })
 
@@ -25,11 +25,4 @@ it('mengurutkan tugas dari yang paling lama dikerjakan', () => {
     { taskId: '|React', tugas: 'React', proyek: 'Proyek A', menit: 50, sesi: 2 },
     { taskId: '|CSS', tugas: 'CSS', proyek: 'Proyek A', menit: 25, sesi: 1 },
   ])
-})
-
-it('memeriksa rentang tanggal', () => {
-  expect(periksaRentang({ dari: '2027-01-01', sampai: '2027-12-31' })).toBeNull()
-  expect(periksaRentang({ dari: '', sampai: '2027-01-01' })).toBe('Isi kedua tanggal.')
-  expect(periksaRentang({ dari: '2027-01-02', sampai: '2027-01-01' })).toBe('Tanggal awal harus sebelum tanggal akhir.')
-  expect(periksaRentang({ dari: '2027-01-01', sampai: '2028-01-02' })).toBe('Rentang paling panjang satu tahun.')
 })
