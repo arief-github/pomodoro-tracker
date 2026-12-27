@@ -166,14 +166,16 @@ export function buatTracker({ kirim, simpanan, sekarang }: Bahan): Tracker {
     return sinkron()
   }
 
-  simpanan.langgan(kabari)
-
   return {
     lihat: () => tampilan,
 
     langgan(beritahu) {
       pendengar.add(beritahu)
-      return () => pendengar.delete(beritahu)
+      const lepas = simpanan.langgan(kabari)
+      return () => {
+        pendengar.delete(beritahu)
+        lepas()
+      }
     },
 
     segarkan() {

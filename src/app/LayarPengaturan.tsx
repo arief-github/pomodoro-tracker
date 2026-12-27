@@ -3,15 +3,17 @@ import { BATAS_DURASI, bacaDurasi, periksaUrl, type Koneksi, type Pengaturan } f
 import { DURASI_BAWAAN, type Durasi } from '../packages/timer'
 import { kirimHttp } from '../packages/tracker'
 import { bunyikanBel, siapkanSuara } from './perangkat'
+import { useTampilan, type Ruang } from './ruang'
 
 interface Props {
   pengaturan: Pengaturan
   ubah: (sebagian: Partial<Pengaturan>) => void
-  /** Perubahan yang belum diterima Sheet. */
-  antrean: number
+  ruang: Ruang
 }
 
-export function LayarPengaturan({ pengaturan, ubah, antrean }: Props) {
+export function LayarPengaturan({ pengaturan, ubah, ruang }: Props) {
+  const tampilan = useTampilan(ruang.tracker)
+  const antrean = ruang.contoh ? 0 : tampilan.antrean
   return (
     <div className="layar-pengaturan">
       <h1>Pengaturan</h1>
