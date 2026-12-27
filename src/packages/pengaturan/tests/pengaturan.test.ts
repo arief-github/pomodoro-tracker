@@ -6,22 +6,22 @@ const url = 'https://script.google.com/macros/s/ABC/exec'
 
 it('memakai bawaan 25/5/15 setelah 4 sesi saat belum ada pengaturan', () => {
   expect(muatPengaturan(simpananMemori())).toEqual({
-    koneksi: null, durasi: { fokus: 25, istirahat: 5, istirahatPanjang: 15, sesiPerSiklus: 4 }, suara: true, notifikasi: false,
+    koneksi: null, durasi: { fokus: 25, istirahat: 5, istirahatPanjang: 15, sesiPerSiklus: 4 }, suara: true, notifikasi: false, suaraLatar: null, volumeLatar: 50,
   })
 })
 
 it('memuat kembali pengaturan yang disimpan', () => {
   const simpanan = simpananMemori()
-  const isi = { koneksi: { url, kunci: 'abc' }, durasi: { fokus: 50, istirahat: 10, istirahatPanjang: 20, sesiPerSiklus: 3 }, suara: false, notifikasi: true }
+  const isi = { koneksi: { url, kunci: 'abc' }, durasi: { fokus: 50, istirahat: 10, istirahatPanjang: 20, sesiPerSiklus: 3 }, suara: false, notifikasi: true, suaraLatar: 'hujan' as const, volumeLatar: 0 }
   simpanPengaturan(simpanan, isi)
   expect(muatPengaturan(simpanan)).toEqual(isi)
 })
 
 it('hanya mengganti nilai yang rusak, sisanya dipertahankan', () => {
   const simpanan = simpananMemori()
-  simpanan.tulis('pengaturan', { koneksi: { url, kunci: 'abc' }, durasi: { fokus: -3, istirahat: 7 }, suara: 'ya' })
+  simpanan.tulis('pengaturan', { koneksi: { url, kunci: 'abc' }, durasi: { fokus: -3, istirahat: 7 }, suara: 'ya', suaraLatar: 'badai', volumeLatar: 101 })
   expect(muatPengaturan(simpanan)).toEqual({
-    koneksi: { url, kunci: 'abc' }, durasi: { fokus: 25, istirahat: 7, istirahatPanjang: 15, sesiPerSiklus: 4 }, suara: true, notifikasi: false,
+    koneksi: { url, kunci: 'abc' }, durasi: { fokus: 25, istirahat: 7, istirahatPanjang: 15, sesiPerSiklus: 4 }, suara: true, notifikasi: false, suaraLatar: null, volumeLatar: 50,
   })
 })
 

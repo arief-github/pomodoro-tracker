@@ -27,7 +27,7 @@ h2 { font-size: 1rem; }
 a { color: var(--aksen); }
 :focus-visible { outline: 2px solid var(--aksen); outline-offset: 2px; }
 
-button, input { font: inherit; color: inherit; }
+button, input, select { font: inherit; color: inherit; }
 button {
   min-height: 2.75rem; padding: 0 1rem; border: 1px solid var(--garis); border-radius: 0.5rem;
   background: var(--permukaan); font-weight: 600; cursor: pointer; touch-action: manipulation;
@@ -36,7 +36,7 @@ button:hover:not(:disabled) { border-color: var(--redup); }
 button:disabled { opacity: 0.5; cursor: default; }
 button.utama { background: var(--aksen); border-color: var(--aksen); color: var(--di-atas-aksen); }
 button.tombol-teks { border-color: transparent; background: none; color: var(--aksen); padding: 0 0.5rem; }
-input:not([type='radio'], [type='checkbox']) {
+input:not([type='radio'], [type='checkbox'], [type='range']), select {
   min-height: 2.75rem; padding: 0 0.75rem; border: 1px solid var(--garis); border-radius: 0.5rem; background: var(--permukaan); width: 100%;
 }
 input[aria-invalid='true'] { border-color: var(--peringatan); }
@@ -137,7 +137,8 @@ td small { display: block; color: var(--redup); font-size: 0.875rem; }
 .layar-pengaturan section, .layar-pengaturan form { display: grid; gap: 0.75rem; justify-items: start; }
 .layar-pengaturan form, .layar-pengaturan form label { width: 100%; }
 .layar-pengaturan label { display: block; font-weight: 500; }
-.layar-pengaturan label input { margin-top: 0.25rem; font-weight: 400; }
+.layar-pengaturan :is(label input, select) { margin-top: 0.25rem; font-weight: 400; }
+.layar-pengaturan input[type='range'] { display: block; width: 100%; min-height: 2.75rem; margin: 0.25rem 0 0; accent-color: var(--aksen); }
 .kisi { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 0.75rem; width: 100%; align-items: end; }
 .petunjuk { color: var(--redup); }
 .galat { color: var(--peringatan); font-size: 0.875rem; font-weight: 400; }

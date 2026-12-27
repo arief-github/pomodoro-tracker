@@ -15,9 +15,14 @@ const SkemaKoneksi = z.object({
 })
 export type Koneksi = z.infer<typeof SkemaKoneksi>
 
+const VOLUME_BAWAAN = 50
+
 const bilangan = (maks: number) => z.coerce.number().int().min(1).max(maks)
 const pesanBilangan = (maks: number) => `Isi angka bulat 1 sampai ${maks}.`
 const BATAS: Record<keyof Durasi, number> = { fokus: 600, istirahat: 600, istirahatPanjang: 600, sesiPerSiklus: 12 }
+
+export const SUARA_LATAR = ['hujan', 'sungai', 'kafe', 'hutan'] as const
+export type SuaraLatar = (typeof SUARA_LATAR)[number]
 
 const SkemaPengaturan = z.object({
   /** null berarti mode contoh. */
@@ -33,11 +38,16 @@ const SkemaPengaturan = z.object({
   suara: z.boolean().catch(true),
   /** Pilihan pengguna. Browser tetap harus memberi izin. */
   notifikasi: z.boolean().catch(false),
+  /** null berarti tanpa suara latar. */
+  suaraLatar: z.enum(SUARA_LATAR).nullable().catch(null),
+  volumeLatar: z.number().min(0).max(100).catch(VOLUME_BAWAAN),
 })
 export type Pengaturan = z.infer<typeof SkemaPengaturan>
 
 export const muatPengaturan = (simpanan: Simpanan): Pengaturan =>
-  simpanan.baca('pengaturan', SkemaPengaturan, { koneksi: null, durasi: DURASI_BAWAAN, suara: true, notifikasi: false })
+  simpanan.baca('pengaturan', SkemaPengaturan, {
+    koneksi: null, durasi: DURASI_BAWAAN, suara: true, notifikasi: false, suaraLatar: null, volumeLatar: VOLUME_BAWAAN,
+  })
 
 export const simpanPengaturan = (simpanan: Simpanan, p: Pengaturan) => simpanan.tulis('pengaturan', p)
 

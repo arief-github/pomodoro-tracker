@@ -5,6 +5,7 @@ import { buatTimer, type Timer } from '../packages/timer'
 import { buatTracker, kirimContoh, kirimHttp, type Tracker } from '../packages/tracker'
 import { kabarFaseHabis, NAMA_FASE, tulisSisa } from './format'
 import { bunyikanBel, tampilkanNotifikasi, useDetak, useLayarMenyala } from './perangkat'
+import { useSuaraLatar } from './suaraLatar'
 
 /** Lewat dari ini, waktu habis sudah basi: pengguna baru membuka aplikasi lagi dan melihatnya sendiri di layar. */
 const BATAS_KABAR_MS = 60_000
@@ -55,10 +56,11 @@ export function useRuang({ koneksi, durasi }: Pengaturan): Ruang {
 }
 
 /**
- * Menjalankan timer: memeriksa waktu habis, bel, notifikasi, judul tab, dan layar tetap menyala.
+ * Menjalankan timer: memeriksa waktu habis, bel, notifikasi, suara latar, judul tab, dan layar tetap menyala.
  * Tidak menggambar apa pun dan dipasang di luar layar, jadi detaknya tidak merender layar mana pun.
  */
-export function PenggerakTimer({ timer, suara, notifikasi }: { timer: Timer; suara: boolean; notifikasi: boolean }) {
+export function PenggerakTimer({ timer, pengaturan }: { timer: Timer; pengaturan: Pengaturan }) {
+  const { suara, notifikasi, suaraLatar, volumeLatar } = pengaturan
   const { fase, status, tugas } = useTampilan(timer)
   const jalan = status === 'jalan'
   const detak = useCallback(() => {
@@ -72,5 +74,6 @@ export function PenggerakTimer({ timer, suara, notifikasi }: { timer: Timer; sua
   }, [timer, suara, notifikasi, tugas, fase, status])
   useDetak(jalan, detak)
   useLayarMenyala(jalan)
+  useSuaraLatar(jalan && fase === 'fokus', suaraLatar, volumeLatar)
   return null
 }

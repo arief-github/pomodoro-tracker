@@ -12,7 +12,14 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['ikon.svg', 'apple-touch-icon.png'],
-      workbox: { importScripts: ['klik-notifikasi.js'], globPatterns: ['**/*.{js,css,html,svg,png}', '**/*-latin-wght-*.woff2'] },
+      workbox: {
+        importScripts: ['klik-notifikasi.js'],
+        globPatterns: ['**/*.{js,css,html,svg,png}', '**/*-latin-wght-*.woff2'],
+        // Suara latar disimpan saat pertama dipakai, supaya aplikasi tetap ringan dipasang.
+        runtimeCaching: [
+          { urlPattern: /\.mp3$/, handler: 'CacheFirst', options: { cacheName: 'suara-latar', expiration: { maxEntries: 8 }, cacheableResponse: { statuses: [200] } } },
+        ],
+      },
       manifest: {
         name: 'Pomodoro Tracker',
         short_name: 'Pomodoro',
