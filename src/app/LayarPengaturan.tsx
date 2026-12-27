@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { periksaDurasi, periksaKoneksi, type Koneksi, type Pengaturan } from '../packages/pengaturan'
 import { DURASI_BAWAAN, type Durasi } from '../packages/timer'
 import { kirimHttp } from '../packages/tracker'
-import { bunyikanBel, siapkanSuara } from './perangkat'
+import { bunyikanBel, izinNotifikasi, mintaIzinNotifikasi, siapkanSuara, tampilkanNotifikasi, type IzinNotifikasi } from './perangkat'
 import { useTampilan, type Ruang } from './ruang'
 
 interface Props {
@@ -35,10 +35,42 @@ export function LayarPengaturan({ pengaturan, ubah, ruang }: Props) {
           <input type="checkbox" checked={pengaturan.suara} onChange={(e) => ubah({ suara: e.target.checked })} />
           Bunyikan bel saat waktu habis
         </label>
-        <button onClick={() => { siapkanSuara(); bunyikanBel() }}>Coba bel</button>
-        <p className="petunjuk">Di HP, bel mungkin tidak berbunyi saat layar terkunci. Aplikasi menjaga layar tetap menyala selama timer berjalan.</p>
+        <button onClick={() => void siapkanSuara().then(bunyikanBel)}>Coba bel</button>
       </section>
+      <SetelanNotifikasi aktif={pengaturan.notifikasi} simpan={(notifikasi) => ubah({ notifikasi })} />
+      <p className="petunjuk">Bel dan notifikasi hanya muncul selama aplikasi terbuka, termasuk di tab lain. Di HP, keduanya bisa terlambat saat layar terkunci, jadi aplikasi menjaga layar tetap menyala selama timer berjalan.</p>
     </div>
+  )
+}
+
+const PESAN_IZIN: Partial<Record<IzinNotifikasi, string>> = {
+  denied: 'Browser memblokir notifikasi untuk situs ini. Izinkan lewat setelan situs di sebelah alamat, lalu muat ulang.',
+  'tidak-didukung': 'Browser ini tidak mendukung notifikasi. Di iPhone, pasang dulu aplikasinya ke layar utama.',
+}
+
+function SetelanNotifikasi({ aktif, simpan }: { aktif: boolean; simpan: (aktif: boolean) => void }) {
+  const [izin, setIzin] = useState(izinNotifikasi)
+  const menyala = aktif && izin === 'granted'
+
+  async function ganti(nyalakan: boolean) {
+    if (!nyalakan) return simpan(false)
+    const hasil = await mintaIzinNotifikasi()
+    setIzin(hasil)
+    if (hasil === 'granted') simpan(true)
+  }
+
+  return (
+    <section>
+      <h2>Notifikasi</h2>
+      <label className="saklar">
+        <input type="checkbox" checked={menyala} disabled={izin === 'tidak-didukung'} onChange={(e) => void ganti(e.target.checked)} />
+        Tampilkan notifikasi saat waktu habis
+      </label>
+      {PESAN_IZIN[izin] && <p className="kabar tenang" role="status">{PESAN_IZIN[izin]}</p>}
+      {menyala && (
+        <button onClick={() => void tampilkanNotifikasi({ judul: 'Sesi fokus selesai', isi: 'Begini tampilan notifikasinya.' }, { senyap: false })}>Coba notifikasi</button>
+      )}
+    </section>
   )
 }
 

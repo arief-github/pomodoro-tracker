@@ -3,8 +3,11 @@ import type { Pengaturan } from '../packages/pengaturan'
 import { simpananBrowser } from '../packages/simpanan'
 import { buatTimer, type Timer } from '../packages/timer'
 import { buatTracker, kirimContoh, kirimHttp, type Tracker } from '../packages/tracker'
-import { NAMA_FASE, tulisSisa } from './format'
-import { bunyikanBel, useDetak, useLayarMenyala } from './perangkat'
+import { kabarFaseHabis, NAMA_FASE, tulisSisa } from './format'
+import { bunyikanBel, tampilkanNotifikasi, useDetak, useLayarMenyala } from './perangkat'
+
+/** Lewat dari ini, waktu habis sudah basi: pengguna baru membuka aplikasi lagi dan melihatnya sendiri di layar. */
+const BATAS_KABAR_MS = 60_000
 
 export interface Ruang {
   contoh: boolean
@@ -52,17 +55,21 @@ export function useRuang({ koneksi, durasi }: Pengaturan): Ruang {
 }
 
 /**
- * Menjalankan timer: memeriksa waktu habis, bel, judul tab, dan layar tetap menyala.
+ * Menjalankan timer: memeriksa waktu habis, bel, notifikasi, judul tab, dan layar tetap menyala.
  * Tidak menggambar apa pun dan dipasang di luar layar, jadi detaknya tidak merender layar mana pun.
  */
-export function PenggerakTimer({ timer, suara }: { timer: Timer; suara: boolean }) {
-  const { fase, status } = useTampilan(timer)
+export function PenggerakTimer({ timer, suara, notifikasi }: { timer: Timer; suara: boolean; notifikasi: boolean }) {
+  const { fase, status, tugas } = useTampilan(timer)
   const jalan = status === 'jalan'
   const detak = useCallback(() => {
-    if (timer.periksa() && suara) bunyikanBel()
+    const habis = timer.periksa()
+    if (habis && habis.terlambatMs < BATAS_KABAR_MS) {
+      const berbunyi = suara && bunyikanBel()
+      if (notifikasi) void tampilkanNotifikasi(kabarFaseHabis(habis.fase, tugas?.nama, timer.lihat()), { senyap: berbunyi })
+    }
     const judul = status === 'siap' ? 'Pomodoro Tracker' : `${tulisSisa(timer.sisaMs())} ${NAMA_FASE[fase]}`
     if (document.title !== judul) document.title = judul
-  }, [timer, suara, fase, status])
+  }, [timer, suara, notifikasi, tugas, fase, status])
   useDetak(jalan, detak)
   useLayarMenyala(jalan)
   return null

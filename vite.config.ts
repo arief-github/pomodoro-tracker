@@ -12,7 +12,7 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['ikon.svg', 'apple-touch-icon.png'],
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,png}', '**/*-latin-wght-*.woff2'] },
+      workbox: { importScripts: ['klik-notifikasi.js'], globPatterns: ['**/*.{js,css,html,svg,png}', '**/*-latin-wght-*.woff2'] },
       manifest: {
         name: 'Pomodoro Tracker',
         short_name: 'Pomodoro',

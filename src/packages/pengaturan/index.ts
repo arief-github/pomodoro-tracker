@@ -31,11 +31,13 @@ const SkemaPengaturan = z.object({
     })
     .catch(DURASI_BAWAAN),
   suara: z.boolean().catch(true),
+  /** Pilihan pengguna. Browser tetap harus memberi izin. */
+  notifikasi: z.boolean().catch(false),
 })
 export type Pengaturan = z.infer<typeof SkemaPengaturan>
 
 export const muatPengaturan = (simpanan: Simpanan): Pengaturan =>
-  simpanan.baca('pengaturan', SkemaPengaturan, { koneksi: null, durasi: DURASI_BAWAAN, suara: true })
+  simpanan.baca('pengaturan', SkemaPengaturan, { koneksi: null, durasi: DURASI_BAWAAN, suara: true, notifikasi: false })
 
 export const simpanPengaturan = (simpanan: Simpanan, p: Pengaturan) => simpanan.tulis('pengaturan', p)
 
