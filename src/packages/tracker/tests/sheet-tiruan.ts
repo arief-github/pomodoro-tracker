@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { GagalKirim, type Kirim } from '../index'
+import { kirimHttp } from '../index'
 
 type Sel = string | number | boolean | Date
 const kosong = (baris: number, kolom: number): Sel[][] => Array.from({ length: baris }, () => Array<Sel>(kolom).fill(''))
@@ -72,19 +72,20 @@ export function buatSheetTiruan(tugas: BarisTugas[], pasang: { berkas?: string[]
   const { doPost, doGet } = jalankan(...Object.values(google), kirimCalendar) as Record<'doPost' | 'doGet', (e?: unknown) => { teks: string }>
 
   const jaringan = { putus: false, jawabanHilang: false }
-  const kirim: Kirim = async (aksi) => {
-    if (jaringan.putus) throw new GagalKirim('TIDAK_TERHUBUNG')
-    const jawab = JSON.parse(doPost({ postData: { contents: JSON.stringify({ key: KUNCI, ...aksi }) } }).teks)
-    if (jaringan.jawabanHilang) throw new GagalKirim('TIDAK_TERHUBUNG')
-    if (!jawab.ok) throw new GagalKirim(jawab.error)
-    return jawab
-  }
+  // Adapter HTTP asli dengan jaringan tiruan, jadi skema jawaban ikut diuji terhadap skrip asli.
+  const kirim = kirimHttp('https://script.google.com/tiruan/exec', KUNCI, async (_, init) => {
+    if (jaringan.putus) throw new TypeError('Failed to fetch')
+    const { teks } = doPost({ postData: { contents: init!.body } })
+    if (jaringan.jawabanHilang) throw new TypeError('Failed to fetch')
+    return new Response(teks)
+  })
   return {
     kirim, jaringan, kirimCalendar,
     buka: () => doGet().teks,
     mentah: (isi: string) => JSON.parse(doPost({ postData: { contents: isi } }).teks),
     baris: (i: number) => ({ status: tasks.isi[i]![6], selesai: tasks.isi[i]![7] }),
     ubahStatus: (i: number, status: string) => void (tasks.isi[i]![6] = status),
+    isiMenit: (i: number, isi: string) => void (tab.get('Sesi Fokus')!.isi[i]![4] = isi),
     barisSesi: () => (tab.get('Sesi Fokus')?.isi ?? []).slice(1).filter((b) => b[0] !== ''),
   }
 }

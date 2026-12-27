@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { BATAS_DURASI, bacaDurasi, periksaUrl, type Koneksi, type Pengaturan } from '../packages/pengaturan'
+import { periksaDurasi, periksaKoneksi, type Koneksi, type Pengaturan } from '../packages/pengaturan'
 import { DURASI_BAWAAN, type Durasi } from '../packages/timer'
 import { kirimHttp } from '../packages/tracker'
 import { bunyikanBel, siapkanSuara } from './perangkat'
@@ -49,17 +49,17 @@ const ISIAN: { nama: keyof Durasi; label: string }[] = [
 
 function IsianDurasi({ nama, label, nilai, simpan }: { nama: keyof Durasi; label: string; nilai: number; simpan: (n: number) => void }) {
   const [teks, setTeks] = useState(String(nilai))
-  const hasil = bacaDurasi(nama, teks)
+  const { nilai: baru, galat } = periksaDurasi(nama, teks)
   return (
     <label>
       {label}
       <input
-        inputMode="numeric" value={teks} aria-invalid={hasil === null}
+        inputMode="numeric" value={teks} aria-invalid={galat !== null}
         onChange={(e) => setTeks(e.target.value)}
         onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-        onBlur={() => hasil !== null && hasil !== nilai && simpan(hasil)}
+        onBlur={() => baru !== null && baru !== nilai && simpan(baru)}
       />
-      {hasil === null && <span className="galat">Isi angka bulat 1 sampai {BATAS_DURASI[nama]}.</span>}
+      {galat && <span className="galat">{galat}</span>}
     </label>
   )
 }
@@ -72,9 +72,8 @@ function FormKoneksi({ koneksi, simpan, antrean }: { koneksi: Koneksi | null; si
 
   async function hubungkan(e: FormEvent) {
     e.preventDefault()
-    const baru = { url: url.trim(), kunci: kunci.trim() }
-    const salah = periksaUrl(baru.url) ?? (baru.kunci ? null : 'Isi kunci akses dari Apps Script.')
-    if (salah) return setKabar({ gagal: true, teks: salah })
+    const { nilai: baru, galat } = periksaKoneksi({ url, kunci })
+    if (!baru) return setKabar({ gagal: true, teks: galat })
     setMenguji(true)
     setKabar(null)
     try {

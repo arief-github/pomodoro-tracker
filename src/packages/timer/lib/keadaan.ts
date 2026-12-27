@@ -1,4 +1,7 @@
-export type Fase = 'fokus' | 'istirahat' | 'istirahatPanjang'
+import { z } from 'zod'
+
+const SkemaFase = z.enum(['fokus', 'istirahat', 'istirahatPanjang'])
+export type Fase = z.infer<typeof SkemaFase>
 
 /** Ketiga durasi dalam menit. */
 export interface Durasi {
@@ -8,26 +11,26 @@ export interface Durasi {
   sesiPerSiklus: number
 }
 
-export interface TugasFokus {
-  id: string
-  nama: string
-  proyek: string
-}
+const SkemaTugasFokus = z.object({ id: z.string(), nama: z.string(), proyek: z.string() })
+export type TugasFokus = z.infer<typeof SkemaTugasFokus>
 
-export interface Keadaan {
-  fase: Fase
-  fokusSelesai: number
-  hitungan: null | {
-    id: string
-    tugas: TugasFokus | null
-    mulai: number
-    menit: number
-    /** null saat dijeda. */
-    selesaiPada: number | null
-    /** Hanya berlaku saat dijeda. */
-    sisaMs: number
-  }
-}
+export const SkemaKeadaan = z.object({
+  fase: SkemaFase,
+  fokusSelesai: z.int().nonnegative(),
+  hitungan: z
+    .object({
+      id: z.string(),
+      tugas: SkemaTugasFokus.nullable(),
+      mulai: z.number(),
+      menit: z.number().positive(),
+      /** null saat dijeda. */
+      selesaiPada: z.number().nullable(),
+      /** Hanya berlaku saat dijeda. */
+      sisaMs: z.number(),
+    })
+    .nullable(),
+})
+export type Keadaan = z.infer<typeof SkemaKeadaan>
 
 export const AWAL: Keadaan = { fase: 'fokus', fokusSelesai: 0, hitungan: null }
 
