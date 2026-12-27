@@ -1,0 +1,13 @@
+@page { size: A4; margin: 18mm 16mm; }
+
+@media print {
+  :root { color-scheme: light; background: #fff; font-size: 11pt; }
+  * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .navigasi, .saring, .pita-info, .keterangan { display: none !important; }
+  .kerangka { padding: 0; max-width: none; }
+  .laporan { max-width: none; gap: 1.5rem; }
+  .bidang { height: 50mm; }
+  figure, tr, .angka-ringkas { break-inside: avoid; }
+  h2 { break-after: avoid; }
+  thead { display: table-header-group; }
+}

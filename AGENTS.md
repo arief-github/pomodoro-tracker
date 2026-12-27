@@ -1,0 +1,4 @@
+- Pakai istilah dari [CONTEXT.md](CONTEXT.md) di kode, tes, dan teks aplikasi.
+- Setiap folder di `src/packages` adalah modul dalam: baca [src/packages/README.md](src/packages/README.md) sebelum menambah atau mengimpornya.
+- Baca [docs/adr](docs/adr) sebelum mengubah kunci tugas, modul tracker, atau bentuk permintaan ke Apps Script.
+- `apps-script/*.gs` ditempel manual ke Apps Script. `Tracker.gs` adalah salinan skrip yang terpasang di spreadsheet; jangan mengubahnya hanya di sini.
