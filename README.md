@@ -18,7 +18,11 @@ Jika `Pomodoro.gs` berubah, pakai **Deploy > Manage deployments > Edit > New ver
 
 ## Rilis ke GitHub Pages
 
-Di **Settings > Pages**, pilih Source: **GitHub Actions**. Setiap push ke `main` diuji lalu dirilis ke `https://<akun>.github.io/<nama-repo>/`. Akun gratis memerlukan repo publik.
+1. **Settings > General > Danger Zone > Change visibility**: jadikan publik. Akun gratis hanya bisa memakai Pages dari repo publik.
+2. **Settings > Pages**: pilih Source **GitHub Actions**.
+3. **Actions > Uji dan rilis > Run workflow**.
+
+Setelah itu setiap push ke `main` diuji lalu dirilis ke `https://<akun>.github.io/<nama-repo>/`.
 
 Jangan menulis URL Apps Script atau kunci di kode maupun `.env`: hasil build bisa dibaca siapa saja.
 

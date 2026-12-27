@@ -28,7 +28,8 @@ jobs:
 
   rilis:
     needs: uji
-    if: github.event_name != 'pull_request'
+    # Akun gratis hanya bisa memakai Pages dari repo publik.
+    if: github.event_name != 'pull_request' && !github.event.repository.private
     runs-on: ubuntu-latest
     permissions:
       pages: write
