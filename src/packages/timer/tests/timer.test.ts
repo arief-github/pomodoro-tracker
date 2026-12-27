@@ -20,7 +20,8 @@ describe('timer', () => {
     const timer = buka()
     timer.mulai(tugas)
     maju(10)
-    expect(timer.lihat()).toMatchObject({ fase: 'fokus', status: 'jalan', sisaMs: 900_000, tugas })
+    expect(timer.lihat()).toMatchObject({ fase: 'fokus', status: 'jalan', tugas })
+    expect(timer.sisaMs()).toBe(900_000)
   })
 
   it('melanjutkan dari sisa waktu setelah dijeda', () => {
@@ -30,10 +31,12 @@ describe('timer', () => {
     maju(5)
     timer.jeda()
     maju(60)
-    expect(timer.lihat()).toMatchObject({ status: 'jeda', sisaMs: 1_200_000 })
+    expect(timer.lihat().status).toBe('jeda')
+    expect(timer.sisaMs()).toBe(1_200_000)
     timer.lanjut()
     maju(1)
-    expect(timer.lihat()).toMatchObject({ status: 'jalan', sisaMs: 1_140_000 })
+    expect(timer.lihat().status).toBe('jalan')
+    expect(timer.sisaMs()).toBe(1_140_000)
   })
 
   it('mencatat sesi penuh satu kali, lalu menunggu istirahat dimulai', () => {
@@ -46,7 +49,8 @@ describe('timer', () => {
     expect(selesai).toEqual([
       { id: expect.any(String), tugas, mulai: Date.parse('2027-01-05T15:00:00Z'), selesai: Date.parse('2027-01-05T15:25:00Z'), menit: 25 },
     ])
-    expect(timer.lihat()).toMatchObject({ fase: 'istirahat', status: 'siap', sisaMs: 300_000 })
+    expect(timer.lihat()).toMatchObject({ fase: 'istirahat', status: 'siap' })
+    expect(timer.sisaMs()).toBe(300_000)
   })
 
   it('mencatat jam selesai yang seharusnya bila aplikasi sempat ditutup', () => {
@@ -78,7 +82,8 @@ describe('timer', () => {
     maju(5)
     timer.periksa()
     expect(selesai).toEqual([])
-    expect(timer.lihat()).toMatchObject({ fase: 'fokus', status: 'siap', sisaMs: 1_500_000 })
+    expect(timer.lihat()).toMatchObject({ fase: 'fokus', status: 'siap' })
+    expect(timer.sisaMs()).toBe(1_500_000)
   })
 
   it('memberi istirahat panjang setelah 4 sesi, lalu memulai siklus baru', () => {
@@ -116,5 +121,31 @@ describe('timer', () => {
     maju(5)
     timer.hentikan()
     expect(timer.lihat().totalMs).toBe(3_000_000)
+  })
+
+  it('tidak memberi kabar pada setiap detak, hanya saat fase atau status berubah', () => {
+    const { buka, maju } = siapkan()
+    const timer = buka()
+    timer.mulai(tugas)
+    const awal = timer.lihat()
+    let kabar = 0
+    timer.langgan(() => kabar++)
+    for (let i = 0; i < 24; i++) {
+      maju(1)
+      timer.periksa()
+    }
+    expect(kabar).toBe(0)
+    expect(timer.lihat()).toBe(awal)
+    maju(1)
+    timer.periksa()
+    expect(kabar).toBe(1)
+    expect(timer.lihat().fase).toBe('istirahat')
+  })
+
+  it('mulai dari awal bila data yang tersimpan rusak', () => {
+    const simpanan = simpananMemori()
+    simpanan.tulis('timer', { fase: 'tidur', hitungan: 7 })
+    const timer = buatTimer({ simpanan, sekarang: () => 0, durasi: () => DURASI_BAWAAN, saatFokusSelesai: () => {} })
+    expect(timer.lihat()).toMatchObject({ fase: 'fokus', status: 'siap' })
   })
 })

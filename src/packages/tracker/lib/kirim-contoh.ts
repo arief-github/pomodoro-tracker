@@ -1,11 +1,10 @@
+import { z } from 'zod'
 import type { Simpanan } from '../../simpanan'
 import { tambahHari, tanggalLokal } from '../../tanggal'
-import { GagalKirim, type Aksi, type Kirim, type Sesi, type Tugas } from './kontrak'
+import { GagalKirim, SkemaSesi, SkemaTugas, type Aksi, type Kirim, type Sesi, type Tugas } from './kontrak'
 
-interface SheetContoh {
-  tugas: Tugas[]
-  sesi: Sesi[]
-}
+const SkemaSheetContoh = z.object({ tugas: z.array(SkemaTugas), sesi: z.array(SkemaSesi) })
+type SheetContoh = z.infer<typeof SkemaSheetContoh>
 
 function isiAwal(kini: number): SheetContoh {
   const hariIni = tanggalLokal(kini)
@@ -30,7 +29,7 @@ function isiAwal(kini: number): SheetContoh {
 /** Adapter mode contoh: Sheet kecil di perangkat, tanpa jaringan. */
 export function kirimContoh(simpanan: Simpanan, sekarang: () => number): Kirim {
   const jawab = (aksi: Aksi) => {
-    const sheet = simpanan.baca<SheetContoh | null>('sheet-contoh', null) ?? isiAwal(sekarang())
+    const sheet = simpanan.baca('sheet-contoh', SkemaSheetContoh.nullable(), null) ?? isiAwal(sekarang())
     const simpan = () => simpanan.tulis('sheet-contoh', sheet)
     switch (aksi.action) {
       case 'tasks':

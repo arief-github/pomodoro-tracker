@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useLayoutEffect } from 'react'
 
 let audio: AudioContext | null = null
 
@@ -24,17 +24,36 @@ export function bunyikanBel() {
   })
 }
 
-/** Memanggil `kerja` dua kali per detik selama aktif, dan setiap kali aplikasi kembali terlihat. */
+const pendengarDetak = new Set<() => void>()
+let worker: Worker | null = null
+
+function dengarDetak(kerja: () => void) {
+  pendengarDetak.add(kerja)
+  if (!worker) {
+    worker = new Worker(new URL('./detak.worker.ts', import.meta.url), { type: 'module' })
+    worker.onmessage = () => pendengarDetak.forEach((f) => f())
+  }
+  return () => {
+    pendengarDetak.delete(kerja)
+    if (pendengarDetak.size) return
+    worker?.terminate()
+    worker = null
+  }
+}
+
+/**
+ * Memanggil `kerja` sekarang, dua kali per detik selama aktif, dan setiap kali aplikasi kembali terlihat.
+ * `kerja` sebaiknya menulis langsung ke DOM. Mengubah state React di sini membuat layar dirender setiap detak.
+ */
 export function useDetak(aktif: boolean, kerja: () => void) {
-  useEffect(() => {
+  useLayoutEffect(() => {
     kerja()
     const terlihat = () => document.visibilityState === 'visible' && kerja()
     document.addEventListener('visibilitychange', terlihat)
-    const worker = aktif ? new Worker(new URL('./detak.worker.ts', import.meta.url), { type: 'module' }) : null
-    if (worker) worker.onmessage = kerja
+    const berhenti = aktif ? dengarDetak(kerja) : null
     return () => {
       document.removeEventListener('visibilitychange', terlihat)
-      worker?.terminate()
+      berhenti?.()
     }
   }, [aktif, kerja])
 }

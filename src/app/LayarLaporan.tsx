@@ -1,28 +1,20 @@
 import { useEffect, useState } from 'react'
-import { ringkas, type Laporan } from '../packages/laporan'
+import { periksaRentang, ringkas, type Laporan } from '../packages/laporan'
 import { tambahHari, tanggalLokal, tulisTanggal } from '../packages/tanggal'
 import type { Tracker } from '../packages/tracker'
 import { GrafikBatang, tulisDurasi } from './GrafikBatang'
 
-const MAKS_HARI = 366
 const PRASETEL = [
   { nama: '7 hari', dari: (t: string) => tambahHari(t, -6) },
   { nama: '30 hari', dari: (t: string) => tambahHari(t, -29) },
   { nama: 'Bulan ini', dari: (t: string) => t.slice(0, 8) + '01' },
 ]
 
-function galatRentang(dari: string, sampai: string) {
-  if (!dari || !sampai) return 'Isi kedua tanggal.'
-  if (dari > sampai) return 'Tanggal awal harus sebelum tanggal akhir.'
-  if (tambahHari(dari, MAKS_HARI) <= sampai) return 'Rentang paling panjang satu tahun.'
-  return null
-}
-
 export function LayarLaporan({ tracker }: { tracker: Tracker }) {
   const hariIni = tanggalLokal(Date.now())
   const [{ dari, sampai }, setRentang] = useState({ dari: tambahHari(hariIni, -6), sampai: hariIni })
   const [hasil, setHasil] = useState<{ laporan: Laporan; dari: string; sampai: string; terbaru: boolean } | null>(null)
-  const galat = galatRentang(dari, sampai)
+  const galat = periksaRentang({ dari, sampai })
 
   useEffect(() => {
     if (galat) return
