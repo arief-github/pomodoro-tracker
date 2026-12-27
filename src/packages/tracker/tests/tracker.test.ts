@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
 import { simpananMemori } from '../../simpanan'
-import { buatTracker, kirimContoh } from '../index'
+import { buatTracker, kirimContoh, kirimHttp } from '../index'
 import { buatSheetTiruan, KUNCI, type BarisTugas } from './sheet-tiruan'
 
 const KINI = Date.parse('2027-01-05T15:30:00Z') // 5 Januari 2027 pukul 22.30 WIB
@@ -137,6 +138,41 @@ describe('sesi', () => {
     const luring = await tracker.riwayat('2027-01-01', '2027-01-05')
     expect(luring.terbaru).toBe(false)
     expect(luring.sesi.map((s) => s.id).sort()).toEqual(['baru', 'lama', 'offline'])
+  })
+})
+
+describe('data yang tidak sesuai', () => {
+  const jawab = (teks: string) => kirimHttp('https://script.google.com/x/exec', 'k', async () => new Response(teks))({ action: 'tasks' })
+
+  it('menolak jawaban yang bukan dari API Pomodoro', async () => {
+    await expect(jawab('<html>Login</html>')).rejects.toMatchObject({ kode: 'JAWABAN_ASING' })
+    await expect(jawab('{"halo":1}')).rejects.toMatchObject({ kode: 'JAWABAN_ASING' })
+  })
+
+  it('menolak jawaban dengan bentuk tugas yang berubah', async () => {
+    await expect(jawab('{"ok":true,"tasks":[{"nama":"CSS"}]}')).rejects.toMatchObject({ kode: 'JAWABAN_TIDAK_COCOK' })
+  })
+
+  it('sel Menit yang rusak di Sheet tidak menggagalkan riwayat', async () => {
+    const { tracker, sheet } = siapkan([])
+    await tracker.catatSesi(fokus('s1'))
+    await tracker.catatSesi(fokus('s2'))
+    sheet.isiMenit(1, 'dua puluh')
+    const { sesi, terbaru } = await tracker.riwayat('2027-01-05', '2027-01-05')
+    expect(terbaru).toBe(true)
+    expect(sesi.map((s) => s.menit)).toEqual([0, 25])
+  })
+
+  it('antrean selamat walau bagian lain dari data perangkat rusak', async () => {
+    const sheet = buatSheetTiruan([])
+    const simpanan = simpananMemori()
+    const buka = () => buatTracker({ kirim: sheet.kirim, simpanan, sekarang: () => KINI })
+    sheet.jaringan.putus = true
+    await buka().catatSesi(fokus('s1'))
+    simpanan.tulis('tracker', { ...simpanan.baca('tracker', z.looseObject({}), {}), tugas: 'rusak' })
+    sheet.jaringan.putus = false
+    await buka().segarkan()
+    expect(sheet.barisSesi()).toHaveLength(1)
   })
 })
 

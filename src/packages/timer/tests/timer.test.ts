@@ -15,6 +15,13 @@ function siapkan() {
 }
 
 describe('timer', () => {
+  it('mulai dari awal bila data yang tersimpan rusak', () => {
+    const simpanan = simpananMemori()
+    simpanan.tulis('timer', { fase: 'tidur', hitungan: 7 })
+    const timer = buatTimer({ simpanan, sekarang: () => 0, durasi: () => DURASI_BAWAAN, saatFokusSelesai: () => {} })
+    expect(timer.lihat()).toMatchObject({ fase: 'fokus', status: 'siap' })
+  })
+
   it('menghitung mundur fokus 25 menit dari jam selesai', () => {
     const { buka, maju } = siapkan()
     const timer = buka()

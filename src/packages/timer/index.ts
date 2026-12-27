@@ -1,5 +1,5 @@
 import type { Simpanan } from '../simpanan'
-import { AWAL, faseBerikutnya, menitFase, type Durasi, type Fase, type Keadaan, type TugasFokus } from './lib/keadaan'
+import { AWAL, SkemaKeadaan, faseBerikutnya, menitFase, type Durasi, type Fase, type Keadaan, type TugasFokus } from './lib/keadaan'
 
 export type { Durasi, Fase, TugasFokus }
 
@@ -54,7 +54,7 @@ interface Bahan {
  * atau aplikasi ditutup. Keadaan selalu dibaca dari simpanan supaya dua tab tidak saling menimpa.
  */
 export function buatTimer({ simpanan, sekarang, durasi, saatFokusSelesai }: Bahan): Timer {
-  const baca = () => simpanan.baca<Keadaan>('timer', AWAL)
+  const baca = () => simpanan.baca('timer', SkemaKeadaan, AWAL)
   const tulis = (k: Keadaan) => simpanan.tulis('timer', k)
 
   const pendengar = new Set<() => void>()

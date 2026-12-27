@@ -1,44 +1,54 @@
+import { z } from 'zod'
 import type { Simpanan } from '../simpanan'
 import { DURASI_BAWAAN, type Durasi } from '../timer'
 
-export interface Koneksi {
-  url: string
-  kunci: string
-}
+const SkemaKoneksi = z.object({
+  url: z
+    .string()
+    .trim()
+    .refine((u) => !/^https:\/\/script\.google\.com\/.+\/dev$/.test(u), {
+      error: 'Ini URL uji coba. Pakai URL dari Deploy > Manage deployments yang berakhiran /exec.',
+      abort: true,
+    })
+    .regex(/^https:\/\/script\.google\.com\/.+\/exec$/, 'URL harus berawalan https://script.google.com/ dan berakhiran /exec.'),
+  kunci: z.string().trim().min(1, 'Isi kunci akses dari Apps Script.'),
+})
+export type Koneksi = z.infer<typeof SkemaKoneksi>
 
-export interface Pengaturan {
+const bilangan = (maks: number) => z.coerce.number().int().min(1).max(maks)
+const pesanBilangan = (maks: number) => `Isi angka bulat 1 sampai ${maks}.`
+const BATAS: Record<keyof Durasi, number> = { fokus: 600, istirahat: 600, istirahatPanjang: 600, sesiPerSiklus: 12 }
+
+const SkemaPengaturan = z.object({
   /** null berarti mode contoh. */
-  koneksi: Koneksi | null
-  durasi: Durasi
-  suara: boolean
-}
+  koneksi: SkemaKoneksi.nullable().catch(null),
+  durasi: z
+    .object({
+      fokus: bilangan(BATAS.fokus).catch(DURASI_BAWAAN.fokus),
+      istirahat: bilangan(BATAS.istirahat).catch(DURASI_BAWAAN.istirahat),
+      istirahatPanjang: bilangan(BATAS.istirahatPanjang).catch(DURASI_BAWAAN.istirahatPanjang),
+      sesiPerSiklus: bilangan(BATAS.sesiPerSiklus).catch(DURASI_BAWAAN.sesiPerSiklus),
+    })
+    .catch(DURASI_BAWAAN),
+  suara: z.boolean().catch(true),
+})
+export type Pengaturan = z.infer<typeof SkemaPengaturan>
 
-export const BATAS_DURASI: Record<keyof Durasi, number> = { fokus: 600, istirahat: 600, istirahatPanjang: 600, sesiPerSiklus: 12 }
-
-const nilaiValid = (nama: keyof Durasi, n: unknown): n is number =>
-  typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= BATAS_DURASI[nama]
-
-/** Membaca isian durasi. Mengembalikan null bila bukan bilangan bulat dalam batasnya. */
-export function bacaDurasi(nama: keyof Durasi, teks: string): number | null {
-  const n = teks.trim() === '' ? NaN : Number(teks)
-  return nilaiValid(nama, n) ? n : null
-}
-
-export function muatPengaturan(simpanan: Simpanan): Pengaturan {
-  const p = simpanan.baca<Partial<Pengaturan>>('pengaturan', {})
-  const durasi = { ...DURASI_BAWAAN }
-  for (const nama of Object.keys(durasi) as (keyof Durasi)[]) {
-    const n = p.durasi?.[nama]
-    if (nilaiValid(nama, n)) durasi[nama] = n
-  }
-  return { koneksi: p.koneksi?.url && p.koneksi.kunci ? p.koneksi : null, durasi, suara: p.suara ?? true }
-}
+export const muatPengaturan = (simpanan: Simpanan): Pengaturan =>
+  simpanan.baca('pengaturan', SkemaPengaturan, { koneksi: null, durasi: DURASI_BAWAAN, suara: true })
 
 export const simpanPengaturan = (simpanan: Simpanan, p: Pengaturan) => simpanan.tulis('pengaturan', p)
 
-/** Mengembalikan alasan penolakan, atau null bila URL bisa dipakai. */
-export function periksaUrl(url: string): string | null {
-  if (/^https:\/\/script\.google\.com\/.+\/exec$/.test(url)) return null
-  if (/^https:\/\/script\.google\.com\/.+\/dev$/.test(url)) return 'Ini URL uji coba. Pakai URL dari Deploy > Manage deployments yang berakhiran /exec.'
-  return 'URL harus berawalan https://script.google.com/ dan berakhiran /exec.'
+type Hasil<T> = { nilai: T; galat: null } | { nilai: null; galat: string }
+
+/** Memeriksa isian durasi dari kolom teks. */
+export function periksaDurasi(nama: keyof Durasi, teks: string): Hasil<number> {
+  const hasil = bilangan(BATAS[nama]).safeParse(teks.trim())
+  return hasil.success ? { nilai: hasil.data, galat: null } : { nilai: null, galat: pesanBilangan(BATAS[nama]) }
+}
+
+/** Memeriksa dan merapikan isian koneksi. */
+export function periksaKoneksi(isian: Koneksi): Hasil<Koneksi> {
+  const hasil = SkemaKoneksi.safeParse(isian)
+  return hasil.success ? { nilai: hasil.data, galat: null } : { nilai: null, galat: hasil.error.issues[0]!.message }
 }
